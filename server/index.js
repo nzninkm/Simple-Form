@@ -1,65 +1,111 @@
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
-require("dotenv").config();
 
 const app = express();
-app.use(cors());
+
+// خواندن داده JSON ارسالی از React
 app.use(express.json());
-const userSchema = new mongoose.Schema({
-  name: {
-    type: String,
-    required: true,
-    trim: true,
+
+// برای زمانی که فرانت و بک‌اند روی پورت جدا هستند
+app.use(cors());
+
+const PORT = process.env.PORT || 5000;
+
+// در Docker این مقدار از docker-compose.yml می‌آید.
+// خارج Docker، از localhost استفاده می‌کند.
+const MONGO_URI =
+  process.env.MONGO_URI || "mongodb://localhost:27017/simple-form-db";
+
+// مدل داده‌های کاربر
+const userSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    lastName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    age: {
+      type: Number,
+      required: true,
+      min: 1,
+    },
   },
-  lastName: {
-    type: String,
-    required: true,
-    trim: true,
+  {
+    timestamps: true,
   },
-  age: {
-    type: Number,
-    required: true,
-  },
-});
+);
+
 const User = mongoose.model("User", userSchema);
+
+// تست اینکه سرور روشن است
+app.get("/", (req, res) => {
+  res.send("Server is running ✅");
+});
+
+// ذخیره اطلاعات فرم در MongoDB
 app.post("/api/users", async (req, res) => {
   try {
     const { name, lastName, age } = req.body;
 
+    // اعتبارسنجی اولیه
     if (!name || !lastName || !age) {
       return res.status(400).json({
-        message: "همه فیلدها الزامی هستند",
+        message: "نام، نام خانوادگی و سن الزامی هستند.",
       });
     }
 
     const newUser = new User({
       name,
       lastName,
-      age,
+      age: Number(age),
     });
 
-    await newUser.save();
+    const savedUser = await newUser.save();
 
-    res.status(201).json({
-      message: "اطلاعات با موفقیت ذخیره شد",
-      user: newUser,
+    return res.status(201).json({
+      message: "اطلاعات با موفقیت ذخیره شد ✅",
+      user: savedUser,
     });
   } catch (error) {
-    res.status(500).json({
-      message: "خطا در ذخیره اطلاعات",
+    console.error("Error saving user:", error);
+
+    return res.status(500).json({
+      message: "خطا در ذخیره اطلاعات.",
       error: error.message,
     });
   }
 });
+
+// نمایش تمام کاربرها؛ برای تست و مرحله بعدی پروژه
+app.get("/api/users", async (req, res) => {
+  try {
+    const users = await User.find().sort({ createdAt: -1 });
+
+    return res.status(200).json(users);
+  } catch (error) {
+    return res.status(500).json({
+      message: "خطا در دریافت اطلاعات.",
+      error: error.message,
+    });
+  }
+});
+
+// اتصال به دیتابیس و سپس اجرای سرور
 mongoose
-  .connect(process.env.MONGO_URI)
+  .connect(MONGO_URI)
   .then(() => {
-    console.log("MongoDB connected");
-    app.listen(5000, () => {
-      console.log("Server running on port 5000");
+    console.log("MongoDB connected ✅");
+
+    app.listen(PORT, () => {
+      console.log(`Server running on port ${PORT} ✅`);
     });
   })
-  .catch((err) => {
-    console.log("DB connection error:", err);
+  .catch((error) => {
+    console.error("MongoDB connection error ❌:", error.message);
   });

@@ -1,0 +1,29 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: simple-form-mongo
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db
+
+  server:
+    build: ./server
+    container_name: simple-form-server
+    restart: unless-stopped
+    environment:
+      PORT: 5000
+      MONGO_URI: mongodb://mongo:27017/simple-form-db
+    depends_on:
+      - mongo
+
+  client:
+    build: ./client
+    container_name: simple-form-client
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - server
+
+volumes:
+  mongo_data:
